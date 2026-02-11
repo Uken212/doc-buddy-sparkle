@@ -74,7 +74,6 @@ const Navbar = () => {
           <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
             Se connecter
           </Button>
-          <Button size="sm">Essai gratuit</Button>
         </div>
       </div>
     </header>
