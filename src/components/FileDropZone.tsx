@@ -4,19 +4,27 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
-type ProcessingState = "idle" | "processing" | "done";
+type ProcessingState = "idle" | "processing" | "done" | "error";
+
+interface ConversionResult {
+  blob: Blob;
+  filename: string;
+}
 
 interface FileDropZoneProps {
   acceptedTypes?: string;
   colorClass?: string;
   onFilesSelected?: (files: File[]) => void;
+  convertFile?: (file: File) => Promise<ConversionResult>;
 }
 
-const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onFilesSelected }: FileDropZoneProps) => {
+const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onFilesSelected, convertFile }: FileDropZoneProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [state, setState] = useState<ProcessingState>("idle");
   const [progress, setProgress] = useState(0);
+  const [results, setResults] = useState<ConversionResult[]>([]);
+  const [errorMsg, setErrorMsg] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -49,35 +57,73 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
     setFiles((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
-  const startProcessing = useCallback(() => {
+  const startProcessing = useCallback(async () => {
     setState("processing");
     setProgress(0);
-  }, []);
+    setErrorMsg("");
+    setResults([]);
+
+    if (convertFile) {
+      try {
+        const allResults: ConversionResult[] = [];
+        for (let i = 0; i < files.length; i++) {
+          setProgress(Math.round(((i) / files.length) * 80));
+          const result = await convertFile(files[i]);
+          allResults.push(result);
+        }
+        setResults(allResults);
+        setProgress(100);
+        setState("done");
+      } catch (err: any) {
+        console.error("Conversion error:", err);
+        setErrorMsg(err?.message || "Conversion failed. Please try again.");
+        setState("error");
+      }
+    } else {
+      // Simulated processing for tools without a real converter
+      const interval = setInterval(() => {
+        setProgress((prev) => {
+          if (prev >= 100) {
+            clearInterval(interval);
+            setState("done");
+            return 100;
+          }
+          const remaining = 100 - prev;
+          const increment = Math.max(0.5, remaining * 0.08);
+          return Math.min(100, prev + increment);
+        });
+      }, 80);
+    }
+  }, [files, convertFile]);
 
   const reset = useCallback(() => {
     setState("idle");
     setProgress(0);
     setFiles([]);
+    setResults([]);
+    setErrorMsg("");
   }, []);
 
-  useEffect(() => {
-    if (state !== "processing") return;
-
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setState("done");
-          return 100;
-        }
-        const remaining = 100 - prev;
-        const increment = Math.max(0.5, remaining * 0.08);
-        return Math.min(100, prev + increment);
-      });
-    }, 80);
-
-    return () => clearInterval(interval);
-  }, [state]);
+  // --- ERROR STATE ---
+  if (state === "error") {
+    return (
+      <div className="w-full max-w-2xl mx-auto animate-fade-in">
+        <div className="flex flex-col items-center gap-6 rounded-2xl border border-destructive/30 bg-card p-12 text-center shadow-sm">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-destructive/10">
+            <X className="h-10 w-10 text-destructive" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-foreground">Conversion failed</h2>
+            <p className="mt-2 text-muted-foreground">{errorMsg}</p>
+          </div>
+          <Button size="lg" variant="outline" onClick={reset} className="gap-2 rounded-xl">
+            <RotateCcw className="h-4 w-4" />
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   // --- DONE STATE ---
   if (state === "done") {
@@ -95,13 +141,15 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
           </div>
 
           <div className="w-full space-y-2">
-            {files.map((file, index) => (
+            {(results.length > 0 ? results : files).map((item, index) => (
               <div
-                key={`${file.name}-${index}`}
+                key={index}
                 className="flex items-center gap-3 rounded-xl border border-border bg-secondary/50 p-3"
               >
                 <FileText className={cn("h-5 w-5 shrink-0", colorClass)} />
-                <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{file.name}</p>
+                <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                  {"filename" in item ? item.filename : (item as File).name}
+                </p>
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
               </div>
             ))}
@@ -112,16 +160,29 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
               size="lg"
               className="flex-1 gap-2 rounded-xl shadow-lg shadow-primary/20"
               onClick={() => {
-                files.forEach((file) => {
-                  const url = URL.createObjectURL(file);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = file.name;
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                  URL.revokeObjectURL(url);
-                });
+                if (results.length > 0) {
+                  results.forEach((r) => {
+                    const url = URL.createObjectURL(r.blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = r.filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  });
+                } else {
+                  files.forEach((file) => {
+                    const url = URL.createObjectURL(file);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = file.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  });
+                }
               }}
             >
               <Download className="h-4 w-4" />

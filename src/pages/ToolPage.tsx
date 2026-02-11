@@ -4,6 +4,7 @@ import { pdfTools } from "@/data/tools";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FileDropZone from "@/components/FileDropZone";
+import { supabase } from "@/integrations/supabase/client";
 
 const acceptedTypesMap: Record<string, string> = {
   "compress": ".pdf",
@@ -44,6 +45,35 @@ const ToolPage = () => {
   const Icon = tool.icon;
   const accepted = acceptedTypesMap[tool.id] || ".pdf";
 
+  const convertPdfToWord = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const response = await fetch(
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/convert-pdf-to-word`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        },
+        body: formData,
+      }
+    );
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({ error: "Conversion failed" }));
+      throw new Error(err.error || "Conversion failed");
+    }
+
+    const blob = await response.blob();
+    const filename = file.name.replace(/\.pdf$/i, "") + ".docx";
+    return { blob, filename };
+  };
+
+  const convertFile = tool.id === "pdf-to-word" ? convertPdfToWord : undefined;
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
@@ -65,7 +95,7 @@ const ToolPage = () => {
             <p className="mx-auto mt-3 max-w-md text-lg text-muted-foreground">{tool.description}</p>
           </div>
 
-          <FileDropZone acceptedTypes={accepted} colorClass={tool.colorClass} />
+          <FileDropZone acceptedTypes={accepted} colorClass={tool.colorClass} convertFile={convertFile} />
         </div>
       </main>
       <Footer />
