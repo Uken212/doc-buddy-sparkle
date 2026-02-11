@@ -11,7 +11,7 @@ const Footer = () => {
           <span className="text-sm font-semibold text-foreground">Smallpdf</span>
         </div>
         <p className="text-sm text-muted-foreground">
-          © 2026 Smallpdf — Le PDF facile.
+          © 2026 Smallpdf — PDF made simple.
         </p>
       </div>
     </footer>

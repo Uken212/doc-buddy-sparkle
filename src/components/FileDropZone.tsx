@@ -60,7 +60,6 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
     setFiles([]);
   }, []);
 
-  // Simulate processing progress
   useEffect(() => {
     if (state !== "processing") return;
 
@@ -71,7 +70,6 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
           setState("done");
           return 100;
         }
-        // Ease-out progression: fast start, slow end
         const remaining = 100 - prev;
         const increment = Math.max(0.5, remaining * 0.08);
         return Math.min(100, prev + increment);
@@ -90,9 +88,9 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
             <CheckCircle2 className="h-10 w-10 text-success" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-foreground">Traitement terminé !</h2>
+            <h2 className="text-2xl font-bold text-foreground">Processing complete!</h2>
             <p className="mt-2 text-muted-foreground">
-              {files.length} fichier{files.length > 1 ? "s" : ""} traité{files.length > 1 ? "s" : ""} avec succès
+              {files.length} file{files.length > 1 ? "s" : ""} processed successfully
             </p>
           </div>
 
@@ -112,11 +110,11 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
           <div className="flex w-full flex-col gap-3 sm:flex-row">
             <Button size="lg" className="flex-1 gap-2 rounded-xl shadow-lg shadow-primary/20">
               <Download className="h-4 w-4" />
-              Télécharger
+              Download
             </Button>
             <Button size="lg" variant="outline" onClick={reset} className="flex-1 gap-2 rounded-xl">
               <RotateCcw className="h-4 w-4" />
-              Nouveau fichier
+              New file
             </Button>
           </div>
         </div>
@@ -129,7 +127,6 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
     return (
       <div className="w-full max-w-2xl mx-auto animate-fade-in">
         <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
-          {/* Spinning loader */}
           <div className="relative flex h-20 w-20 items-center justify-center">
             <div className="absolute inset-0 rounded-full border-4 border-muted" />
             <div
@@ -140,9 +137,9 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
           </div>
 
           <div>
-            <h2 className="text-xl font-bold text-foreground">Traitement en cours…</h2>
+            <h2 className="text-xl font-bold text-foreground">Processing…</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Veuillez patienter quelques instants
+              Please wait a moment
             </p>
           </div>
 
@@ -186,7 +183,6 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
             : "border-border bg-card hover:border-primary/40 hover:bg-primary/[0.02]"
         )}
         onClick={(e) => {
-          // Only trigger file input if user clicked the zone directly (not the button)
           if ((e.target as HTMLElement).closest("button")) return;
           inputRef.current?.click();
         }}
@@ -196,10 +192,10 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
         </div>
         <div className="text-center">
           <p className="text-lg font-semibold text-foreground">
-            Glissez vos fichiers ici
+            Drop your files here
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            ou cliquez pour sélectionner
+            or click to browse
           </p>
         </div>
         <Button
@@ -212,7 +208,7 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
             inputRef.current?.click();
           }}
         >
-          Choisir un fichier
+          Choose file
         </Button>
         <input
           ref={inputRef}
@@ -235,7 +231,7 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {(file.size / 1024 / 1024).toFixed(2)} Mo
+                  {(file.size / 1024 / 1024).toFixed(2)} MB
                 </p>
               </div>
               <button
@@ -254,7 +250,7 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
             onClick={startProcessing}
             className="mt-4 w-full rounded-xl shadow-lg shadow-primary/20"
           >
-            Lancer le traitement
+            Start processing
           </Button>
         </div>
       )}

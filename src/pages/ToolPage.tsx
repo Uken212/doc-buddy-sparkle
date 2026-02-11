@@ -30,9 +30,9 @@ const ToolPage = () => {
         <Navbar />
         <main className="flex flex-1 items-center justify-center">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-foreground">Outil introuvable</h1>
+            <h1 className="text-2xl font-bold text-foreground">Tool not found</h1>
             <Link to="/" className="mt-4 inline-block text-primary hover:underline">
-              Retour à l'accueil
+              Back to home
             </Link>
           </div>
         </main>
@@ -54,7 +54,7 @@ const ToolPage = () => {
             className="mb-8 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            Tous les outils
+            All tools
           </Link>
 
           <div className="mb-10 text-center">

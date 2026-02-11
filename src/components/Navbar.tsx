@@ -35,7 +35,7 @@ const Navbar = () => {
                 onClick={() => setOpen((v) => !v)}
                 className="flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                Outils
+                Tools
                 <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", open && "rotate-180")} />
               </button>
 
