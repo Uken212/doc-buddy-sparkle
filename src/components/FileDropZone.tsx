@@ -1,7 +1,10 @@
-import { useState, useCallback, useRef } from "react";
-import { Upload, X, FileText } from "lucide-react";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { Upload, X, FileText, CheckCircle2, Download, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+
+type ProcessingState = "idle" | "processing" | "done";
 
 interface FileDropZoneProps {
   acceptedTypes?: string;
@@ -12,6 +15,8 @@ interface FileDropZoneProps {
 const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onFilesSelected }: FileDropZoneProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [state, setState] = useState<ProcessingState>("idle");
+  const [progress, setProgress] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -44,6 +49,130 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
     setFiles((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
+  const startProcessing = useCallback(() => {
+    setState("processing");
+    setProgress(0);
+  }, []);
+
+  const reset = useCallback(() => {
+    setState("idle");
+    setProgress(0);
+    setFiles([]);
+  }, []);
+
+  // Simulate processing progress
+  useEffect(() => {
+    if (state !== "processing") return;
+
+    const interval = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 100) {
+          clearInterval(interval);
+          setState("done");
+          return 100;
+        }
+        // Ease-out progression: fast start, slow end
+        const remaining = 100 - prev;
+        const increment = Math.max(0.5, remaining * 0.08);
+        return Math.min(100, prev + increment);
+      });
+    }, 80);
+
+    return () => clearInterval(interval);
+  }, [state]);
+
+  // --- DONE STATE ---
+  if (state === "done") {
+    return (
+      <div className="w-full max-w-2xl mx-auto animate-fade-in">
+        <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-success/10 animate-scale-in">
+            <CheckCircle2 className="h-10 w-10 text-success" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-foreground">Traitement terminé !</h2>
+            <p className="mt-2 text-muted-foreground">
+              {files.length} fichier{files.length > 1 ? "s" : ""} traité{files.length > 1 ? "s" : ""} avec succès
+            </p>
+          </div>
+
+          <div className="w-full space-y-2">
+            {files.map((file, index) => (
+              <div
+                key={`${file.name}-${index}`}
+                className="flex items-center gap-3 rounded-xl border border-border bg-secondary/50 p-3"
+              >
+                <FileText className={cn("h-5 w-5 shrink-0", colorClass)} />
+                <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{file.name}</p>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+              </div>
+            ))}
+          </div>
+
+          <div className="flex w-full flex-col gap-3 sm:flex-row">
+            <Button size="lg" className="flex-1 gap-2 rounded-xl shadow-lg shadow-primary/20">
+              <Download className="h-4 w-4" />
+              Télécharger
+            </Button>
+            <Button size="lg" variant="outline" onClick={reset} className="flex-1 gap-2 rounded-xl">
+              <RotateCcw className="h-4 w-4" />
+              Nouveau fichier
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- PROCESSING STATE ---
+  if (state === "processing") {
+    return (
+      <div className="w-full max-w-2xl mx-auto animate-fade-in">
+        <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card p-12 text-center shadow-sm">
+          {/* Spinning loader */}
+          <div className="relative flex h-20 w-20 items-center justify-center">
+            <div className="absolute inset-0 rounded-full border-4 border-muted" />
+            <div
+              className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin"
+              style={{ animationDuration: "1s" }}
+            />
+            <span className="text-lg font-bold text-foreground">{Math.round(progress)}%</span>
+          </div>
+
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Traitement en cours…</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Veuillez patienter quelques instants
+            </p>
+          </div>
+
+          <div className="w-full space-y-3">
+            <Progress value={progress} className="h-2.5 rounded-full" />
+            <div className="space-y-1.5">
+              {files.map((file, index) => (
+                <div
+                  key={`${file.name}-${index}`}
+                  className="flex items-center gap-3 rounded-xl border border-border bg-secondary/50 p-3"
+                >
+                  <FileText className={cn("h-5 w-5 shrink-0", colorClass)} />
+                  <p className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground">
+                    {file.name}
+                  </p>
+                  {progress >= 100 ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                  ) : (
+                    <span className="shrink-0 text-xs text-muted-foreground">{Math.round(progress)}%</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- IDLE STATE (drop zone) ---
   return (
     <div className="w-full max-w-2xl mx-auto">
       <div
@@ -83,7 +212,7 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
       </div>
 
       {files.length > 0 && (
-        <div className="mt-6 space-y-2">
+        <div className="mt-6 space-y-2 animate-fade-in">
           {files.map((file, index) => (
             <div
               key={`${file.name}-${index}`}
@@ -107,7 +236,11 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
               </button>
             </div>
           ))}
-          <Button size="lg" className="mt-4 w-full rounded-xl shadow-lg shadow-primary/20">
+          <Button
+            size="lg"
+            onClick={startProcessing}
+            className="mt-4 w-full rounded-xl shadow-lg shadow-primary/20"
+          >
             Lancer le traitement
           </Button>
         </div>
