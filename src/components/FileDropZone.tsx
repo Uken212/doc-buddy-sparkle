@@ -179,13 +179,17 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => inputRef.current?.click()}
         className={cn(
           "relative flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed p-12 transition-all duration-200 cursor-pointer",
           isDragging
             ? "border-primary bg-primary/5 scale-[1.02]"
             : "border-border bg-card hover:border-primary/40 hover:bg-primary/[0.02]"
         )}
+        onClick={(e) => {
+          // Only trigger file input if user clicked the zone directly (not the button)
+          if ((e.target as HTMLElement).closest("button")) return;
+          inputRef.current?.click();
+        }}
       >
         <div className={cn("flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10")}>
           <Upload className={cn("h-8 w-8", colorClass)} />
@@ -198,7 +202,16 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
             ou cliquez pour sélectionner
           </p>
         </div>
-        <Button variant="default" size="lg" className="mt-2 rounded-xl px-8 shadow-lg shadow-primary/20">
+        <Button
+          type="button"
+          variant="default"
+          size="lg"
+          className="mt-2 rounded-xl px-8 shadow-lg shadow-primary/20"
+          onClick={(e) => {
+            e.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
           Choisir un fichier
         </Button>
         <input
