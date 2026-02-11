@@ -108,7 +108,22 @@ const FileDropZone = ({ acceptedTypes = ".pdf", colorClass = "text-primary", onF
           </div>
 
           <div className="flex w-full flex-col gap-3 sm:flex-row">
-            <Button size="lg" className="flex-1 gap-2 rounded-xl shadow-lg shadow-primary/20">
+            <Button
+              size="lg"
+              className="flex-1 gap-2 rounded-xl shadow-lg shadow-primary/20"
+              onClick={() => {
+                files.forEach((file) => {
+                  const url = URL.createObjectURL(file);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = file.name;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                });
+              }}
+            >
               <Download className="h-4 w-4" />
               Download
             </Button>
