@@ -7,14 +7,12 @@ const corsHeaders = {
 };
 
 // Minimal .docx generator using XML templates
-function createDocx(text: string, filename: string): Uint8Array {
+function createDocx(text: string): Uint8Array {
   const encoder = new TextEncoder();
 
-  // Escape XML special characters
   const escapeXml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-  // Split text into paragraphs
   const paragraphs = text.split(/\n+/).filter((p) => p.trim().length > 0);
   const paragraphsXml = paragraphs
     .map(
@@ -40,8 +38,7 @@ function createDocx(text: string, filename: string): Uint8Array {
   <w:body>${paragraphsXml}</w:body>
 </w:document>`;
 
-  // Build a minimal ZIP (DOCX is a ZIP file)
-  const files: { name: string; data: Uint8Array }[] = [
+  const files = [
     { name: "[Content_Types].xml", data: encoder.encode(contentTypes) },
     { name: "_rels/.rels", data: encoder.encode(rels) },
     { name: "word/document.xml", data: encoder.encode(document) },
@@ -59,25 +56,23 @@ function buildZip(files: { name: string; data: Uint8Array }[]): Uint8Array {
     const nameBytes = new TextEncoder().encode(file.name);
     const crc = crc32(file.data);
 
-    // Local file header
     const local = new Uint8Array(30 + nameBytes.length + file.data.length);
     const lv = new DataView(local.buffer);
-    lv.setUint32(0, 0x04034b50, true); // signature
-    lv.setUint16(4, 20, true); // version needed
-    lv.setUint16(6, 0, true); // flags
-    lv.setUint16(8, 0, true); // compression (store)
-    lv.setUint16(10, 0, true); // mod time
-    lv.setUint16(12, 0, true); // mod date
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
     lv.setUint32(14, crc, true);
-    lv.setUint32(18, file.data.length, true); // compressed size
-    lv.setUint32(22, file.data.length, true); // uncompressed size
+    lv.setUint32(18, file.data.length, true);
+    lv.setUint32(22, file.data.length, true);
     lv.setUint16(26, nameBytes.length, true);
-    lv.setUint16(28, 0, true); // extra field length
+    lv.setUint16(28, 0, true);
     local.set(nameBytes, 30);
     local.set(file.data, 30 + nameBytes.length);
     localFiles.push(local);
 
-    // Central directory entry
     const cd = new Uint8Array(46 + nameBytes.length);
     const cv = new DataView(cd.buffer);
     cv.setUint32(0, 0x02014b50, true);
@@ -135,6 +130,59 @@ function crc32(data: Uint8Array): number {
   return ~crc >>> 0;
 }
 
+// Use AI to extract text from base64 PDF
+async function extractTextWithAI(base64Pdf: string): Promise<string> {
+  const apiKey = Deno.env.get("LOVABLE_API_KEY");
+  if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+
+  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash",
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: "Extract ALL text content from this PDF document. Return ONLY the extracted text, preserving paragraph structure with line breaks. Do not add any commentary, headers, or explanations — just the raw text from the document.",
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:application/pdf;base64,${base64Pdf}`,
+              },
+            },
+          ],
+        },
+      ],
+      max_tokens: 16000,
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    console.error("AI API error:", errText);
+    throw new Error("Failed to extract text from PDF");
+  }
+
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || "No text could be extracted.";
+}
+
+// Convert Uint8Array to base64
+function uint8ToBase64(uint8: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < uint8.length; i++) {
+    binary += String.fromCharCode(uint8[i]);
+  }
+  return btoa(binary);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -154,14 +202,19 @@ Deno.serve(async (req) => {
     const arrayBuffer = await file.arrayBuffer();
     const uint8 = new Uint8Array(arrayBuffer);
 
-    // Extract text from PDF using pdf-parse
-    const pdfParse = (await import("npm:pdf-parse/lib/pdf-parse.js")).default;
-    const pdfData = await pdfParse(uint8);
-    const text = pdfData.text || "No text could be extracted from this PDF.";
+    // Check file size (limit to ~10MB for AI processing)
+    if (uint8.length > 10 * 1024 * 1024) {
+      return new Response(JSON.stringify({ error: "File too large. Maximum 10MB." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    // Generate .docx
+    const base64Pdf = uint8ToBase64(uint8);
+    const text = await extractTextWithAI(base64Pdf);
+
     const outputName = file.name.replace(/\.pdf$/i, "") + ".docx";
-    const docxBytes = createDocx(text, outputName);
+    const docxBytes = createDocx(text);
 
     return new Response(docxBytes, {
       headers: {
@@ -172,7 +225,7 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     console.error("Conversion error:", error);
-    return new Response(JSON.stringify({ error: "Failed to convert PDF" }), {
+    return new Response(JSON.stringify({ error: error.message || "Failed to convert PDF" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
