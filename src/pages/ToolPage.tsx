@@ -79,6 +79,8 @@ const ToolPage = () => {
         return (file: File) => callEdgeFunction(file, "convert-pdf-to-word", ".docx");
       case "compress":
         return (file: File) => callEdgeFunction(file, "compress-pdf", "_compressed.pdf");
+      case "pdf-to-image":
+        return (file: File) => callEdgeFunction(file, "pdf-to-image", "_images.zip");
       default:
         return undefined;
     }
