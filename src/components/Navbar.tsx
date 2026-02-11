@@ -65,12 +65,8 @@ const Navbar = () => {
                 </div>
               )}
             </div>
-            <a href="#" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-              Tarifs
-            </a>
           </nav>
         </div>
-        <div className="flex items-center gap-3" />
       </div>
     </header>
   );
