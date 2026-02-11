@@ -13,6 +13,9 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['"Source Sans 3"', 'sans-serif'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -46,6 +49,16 @@ export default {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
+        },
+        tool: {
+          compress: "hsl(var(--tool-compress))",
+          convert: "hsl(var(--tool-convert))",
+          merge: "hsl(var(--tool-merge))",
+          split: "hsl(var(--tool-split))",
+          edit: "hsl(var(--tool-edit))",
+          sign: "hsl(var(--tool-sign))",
+          protect: "hsl(var(--tool-protect))",
+          ocr: "hsl(var(--tool-ocr))",
         },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
