@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { FileText, ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+
 import { pdfTools } from "@/data/tools";
 import { cn } from "@/lib/utils";
 
@@ -70,11 +70,7 @@ const Navbar = () => {
             </a>
           </nav>
         </div>
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
-            Se connecter
-          </Button>
-        </div>
+        <div className="flex items-center gap-3" />
       </div>
     </header>
   );
